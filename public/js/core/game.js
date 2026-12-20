@@ -111,9 +111,15 @@ export class Game {
     if (b > 4) { pl.pend[0] *= 4 / b; pl.pend[1] *= 4 / b; }
   }
   setHome(id, x, z) { const pl = this.player(id); if (pl) pl.home = [x, z]; }
-  press(id, action) {
+  press(id, action, look) {
     const pl = this.player(id);
     if (!pl || this.paused || this.state === 'matchEnd') return false;
+    if (action === 'hitL' || action === 'hitR') {
+      // where the player is looking, relative to facing the net: yaw (+ = right), pitch (+ = up), radians
+      const y = Array.isArray(look) && Number.isFinite(look[0]) ? clamp(look[0], -1.4, 1.4) : 0;
+      const p = Array.isArray(look) && Number.isFinite(look[1]) ? clamp(look[1], -1.4, 1.5) : 0.3;
+      pl.look = [y, p];
+    }
     if (action === 'jump') return this.tryJump(pl);
     if (action === 'serve') return this.pressServe(pl);
     if (action === 'throw' && this.state === 'serve') return this.toss(pl);
@@ -144,7 +150,7 @@ export class Game {
     // one action at a time: a different button within 0.12 s replaces a mis-tap, otherwise wait for the cooldown
     if (pl.actCd > 0 && pl.act && this.time - pl.act.t0 > 0.12) return false;
     const air = !pl.onGround;
-    const win = { pass: 0.42, set: 0.42, spike: 0.38, block: 0.6, throw: 0.4, serve: 0.38 }[kind] ?? 0.4;
+    const win = { pass: 0.42, set: 0.42, spike: 0.38, block: 0.6, throw: 0.4, serve: 0.38, hitL: 0.45, hitR: 0.45 }[kind] ?? 0.4;
     pl.act = { kind, t0: this.time, until: air ? Infinity : this.time + win, done: false, power: 0.7 };
     pl.actCd = 0.38;
     this.emit({ type: 'arm', pid: pl.id, kind });
@@ -425,6 +431,15 @@ export class Game {
         if (dh > 1.2 || b[1] < y + 0.12 || b[1] > y + 1.55) return null;
         return { q: 1 - dh / 1.2 * 0.7 - Math.abs(b[1] - hp[1]) * 0.25 };
       }
+      case 'hitL': case 'hitR': {
+        // that hand can reach anywhere from knee height to full stretch (higher when jumping)
+        const hand = kind === 'hitR' ? 1 : -1;
+        const hx = pl.x + hand * 0.32 * s, hz = pl.z + f * 0.35;
+        const cy = clamp(b[1], y + 0.3, y + 2.5);
+        const d = Math.hypot(b[0] - hx, b[1] - cy, b[2] - hz);
+        if (d > 0.95) return null;
+        return { q: 1 - (d / 0.95) * 0.6 };
+      }
       case 'set': hp = [pl.x, y + 2.1, pl.z + f * 0.2]; r = 0.95; if (b[1] < y + 1.45) return null; break;
       case 'spike': hp = [pl.x + s * 0.15, y + 2.4, pl.z + f * 0.35]; r = 1.0; if (b[1] < y + 1.6) return null; break;
       case 'throw': hp = [pl.x, y + 1.3, pl.z + f * 0.3]; r = 1.15; break;
@@ -538,6 +553,24 @@ export class Game {
       v = this.clearNet(b.p, target, T, w, 7);
     } else if (kind === 'throw') {
       v = [jx * s * 0.8, 5.2, f * 0.5];
+    } else if (kind === 'hitL' || kind === 'hitR') {
+      // LEFT / RIGHT HAND tap: the ball goes where you look
+      const [yaw, pitch] = pl.look || [0, 0.3];
+      const high = b.p[1] > pl.y + 2.0, air = !pl.onGround;
+      let el, speed;
+      if (pitch < -0.05 && high) {                 // looking down at a high ball: a smash
+        el = Math.max(-0.6, pitch); speed = (air ? 19 : 14) * (0.8 + 0.2 * q); power = air ? 0.95 : 0.7;
+      } else if (pitch > 0.6) {                    // looking up: the ball goes up (lob / set)
+        el = Math.min(1.45, pitch + 0.1); speed = 7.5 + 2.5 * Math.min(1, (pitch - 0.6) / 0.8); power = 0.3;
+      } else {                                     // looking ahead (or down at a low ball): a forward hit
+        el = pitch + 0.2; speed = (air ? 13 : 11) * (0.85 + 0.15 * q); power = 0.55;
+      }
+      const err = (1 - q) * 0.12 + pl.scatter * 0.05;
+      const yw = yaw + (this.rng() - 0.5) * err, e = el + (this.rng() - 0.5) * err;
+      const h = Math.cos(e) * speed;
+      // player frame: right = (s,0,0), forward (towards the net) = (0,0,-s)
+      v = [Math.sin(yw) * h * s, Math.sin(e) * speed, -Math.cos(yw) * h * s];
+      w = el < 0.3 ? topspin(v, 10 + 25 * power) : [0, 0, 0];
     }
     if (!v) v = solveLaunch(b.p, target, T, w);
     b.v = v; b.w = w;

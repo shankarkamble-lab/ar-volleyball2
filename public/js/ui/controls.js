@@ -1,6 +1,9 @@
 // Multi-touch controls: floating joystick + action buttons. Pointer events, so several
 // fingers work at once (e.g. JUMP + SPIKE, JUMP + BLOCK).
+const HAND = '<path d="M8.5 11.5V5.2a1.4 1.4 0 012.8 0v5V3.6a1.4 1.4 0 012.8 0V10V4.6a1.4 1.4 0 012.8 0v6.2l.6-1.1a1.5 1.5 0 012.6 1.5l-2.4 5.6A6 6 0 0113.3 21h-1.4a5.5 5.5 0 01-5.5-5.5v-3.2a1.4 1.4 0 012.1-1.2z"/>';
 const ICONS = {
+  hitR: HAND,
+  hitL: `<g transform="translate(24,0) scale(-1,1)">${HAND}</g>`,
   jump: '<path d="M12 3l6 7h-4v6h-4v-6H6z"/><rect x="5" y="19" width="14" height="2" rx="1"/>',
   spike: '<path d="M13 2L5 13h5l-1 9 8-12h-5z"/>',
   block: '<path d="M7 11V5a1.5 1.5 0 013 0v5V3.5a1.5 1.5 0 013 0V10V4.5a1.5 1.5 0 013 0V12l1-2a1.5 1.5 0 012.6 1.5L17 18a5 5 0 01-4.5 3H11a5 5 0 01-5-5v-5a1.5 1.5 0 013 0z"/>',
@@ -11,13 +14,14 @@ const ICONS = {
 };
 const LAYOUTS = {
   // [right, bottom, size] in px at scale 1, measured from the bottom-right corner
+  // LEFT / RIGHT HAND take the two biggest spots; JUMP and SPIKE sit right next to them
   arc: {
-    jump: [20, 20, 96], spike: [128, 20, 84], block: [20, 128, 78], pass: [118, 118, 74],
-    set: [208, 84, 70], serve: [22, 220, 62], throw: [104, 214, 62],
+    hitR: [16, 16, 96], hitL: [122, 16, 92], jump: [226, 18, 74], spike: [18, 122, 76],
+    block: [104, 118, 66], pass: [182, 102, 62], set: [256, 102, 58], serve: [20, 210, 58], throw: [96, 196, 58],
   },
   grid: {
-    jump: [20, 20, 176, 70], spike: [20, 100, 84], pass: [112, 100, 84], block: [20, 192, 84],
-    set: [112, 192, 84], serve: [20, 284, 84, 52], throw: [112, 284, 84, 52],
+    hitL: [104, 16, 84, 70], hitR: [16, 16, 84, 70], jump: [104, 94, 84, 56], spike: [16, 94, 84, 56],
+    pass: [104, 158, 84, 52], set: [16, 158, 84, 52], block: [104, 218, 84, 52], serve: [16, 218, 84, 52], throw: [192, 16, 70, 70],
   },
 };
 
@@ -88,7 +92,8 @@ export class TouchControls {
       b.style[left ? 'right' : 'left'] = `calc(${rr * sc}px + env(safe-area-inset-${left ? 'right' : 'left'}))`;
       b.style.bottom = `calc(${bb * sc}px + env(safe-area-inset-bottom))`;
       if (hh) b.style.borderRadius = '22px';
-      b.innerHTML = `<div class="abtn-meter"></div><svg viewBox="0 0 24 24" fill="currentColor">${ICONS[id]}</svg><span>${id.toUpperCase()}</span>`;
+      const label = id === 'hitL' ? 'LEFT HAND' : id === 'hitR' ? 'RIGHT HAND' : id.toUpperCase();
+      b.innerHTML = `<div class="abtn-meter"></div><svg viewBox="0 0 24 24" fill="currentColor">${ICONS[id]}</svg><span>${label}</span>`;
       const down = (e) => {
         e.preventDefault(); e.stopPropagation();
         try { b.setPointerCapture(e.pointerId); } catch { /* synthetic */ }

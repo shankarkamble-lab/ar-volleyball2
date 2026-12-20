@@ -105,6 +105,8 @@ export class Character {
       case 'set': P.spine = -0.1; P.neck = -0.45; P.lSh = [-2.75, 0.35]; P.rSh = [-2.75, -0.35]; P.lEl = P.rEl = -1.3; P.lHip = P.rHip = -0.2; P.lKn = P.rKn = 0.35; P.hipsY = -0.04; break;
       case 'spike': case 'serveOver': P.spine = -0.25; P.neck = -0.4; P.lSh = [-2.4, 0.2]; P.rSh = [-2.9, -0.6]; P.lEl = -0.3; P.rEl = -1.9; P.lHip = -0.4; P.rHip = -0.1; P.lKn = 0.6; P.rKn = 0.3; P.hipsY = 0; break;
       case 'swing': P.spine = 0.55; P.neck = 0; P.lSh = [-0.6, 0.3]; P.rSh = [-0.5, 0.2]; P.lEl = -0.9; P.rEl = 0; P.lHip = P.rHip = -0.5; P.lKn = P.rKn = 0.7; P.hipsY = 0; break;
+      case 'hitL': P.spine = 0.1; P.neck = -0.3; P.lSh = [-2.3, 0.35]; P.lEl = -0.15; P.rSh = [-0.5, -0.2]; P.rEl = -0.7; P.lHip = -0.4; P.rHip = -0.2; P.lKn = 0.5; P.rKn = 0.4; P.hipsY = -0.05; break;
+      case 'hitR': P.spine = 0.1; P.neck = -0.3; P.rSh = [-2.3, -0.35]; P.rEl = -0.15; P.lSh = [-0.5, 0.2]; P.lEl = -0.7; P.lHip = -0.2; P.rHip = -0.4; P.lKn = 0.4; P.rKn = 0.5; P.hipsY = -0.05; break;
       case 'block': P.spine = -0.05; P.neck = -0.25; P.lSh = [-3.0, 0.12]; P.rSh = [-3.0, -0.12]; P.lEl = P.rEl = 0; P.lHip = P.rHip = -0.1; P.lKn = P.rKn = 0.2; P.hipsY = 0; break;
       case 'serveUnder': P.spine = 0.45; P.lSh = [-1.1, 0.1]; P.rSh = [0.9, -0.1]; P.lEl = -0.3; P.rEl = 0; P.lHip = -0.6; P.rHip = 0; P.lKn = 0.6; P.rKn = 0.3; break;
       case 'swingUnder': P.spine = 0.3; P.lSh = [-0.4, 0.2]; P.rSh = [-1.6, -0.1]; P.lEl = -0.4; P.rEl = 0; break;
@@ -125,7 +127,7 @@ export class Character {
 
   animate(anim, animT, dt) {
     const P = this.pose(anim, animT);
-    const fast = ['swing', 'swingUnder', 'pass', 'set', 'block', 'spike', 'toss'].includes(anim);
+    const fast = ['swing', 'swingUnder', 'pass', 'set', 'block', 'spike', 'toss', 'hitL', 'hitR'].includes(anim);
     const k = Math.min(1, dt * (fast ? 26 : 13));
     const c = this.cur;
     const L = (key, v) => { c[key] = c[key] === undefined ? v : c[key] + (v - c[key]) * k; return c[key]; };
@@ -172,6 +174,8 @@ export class FPArms {
       case 'spike': case 'serveOver': L = [0.9, 0.2, 0]; R = [1.5, -0.35, -0.3]; break;
       case 'swing': L = [-0.2, 0.2, 0]; R = [-0.6, 0.3, 0.2]; break;
       case 'block': L = [1.35, 0.12, 0.1]; R = [1.35, -0.12, -0.1]; break;
+      case 'hitL': L = [0.75, -0.25, 0.3]; R = [-0.5, -0.1, 0]; break;
+      case 'hitR': R = [0.75, 0.25, -0.3]; L = [-0.5, 0.1, 0]; break;
       case 'jump': L = [0.5, 0.2, 0]; R = [0.5, -0.2, 0]; break;
       case 'holdBall': L = [-0.15, -0.12, 0.2]; R = [-0.6, -0.1, 0]; break;
       case 'toss': case 'throw': L = [1.0, -0.05, 0]; R = [-0.2, -0.2, 0]; break;
@@ -181,7 +185,7 @@ export class FPArms {
       case 'sad': L = [-0.8, 0.1, 0]; R = [-0.8, -0.1, 0]; break;
       case 'land': L = [-0.6, 0.2, 0]; R = [-0.6, -0.2, 0]; dy = -0.03; break;
     }
-    const fast = ['swing', 'swingUnder', 'pass', 'set', 'block', 'spike'].includes(anim);
+    const fast = ['swing', 'swingUnder', 'pass', 'set', 'block', 'spike', 'hitL', 'hitR'].includes(anim);
     const k = Math.min(1, dt * (fast ? 28 : 12));
     const c = this.cur;
     const lp = (key, v) => { c[key] = c[key] === undefined ? v : c[key] + (v - c[key]) * k; return c[key]; };

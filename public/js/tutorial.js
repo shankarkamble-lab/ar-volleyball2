@@ -8,6 +8,7 @@ const STEPS = [
   { id: 'pass', title: 'PASS', btn: ['pass'], demo: 'pass', text: 'The coach sends you a ball. Move under it and tap <b>PASS</b> as it drops to waist height. Push the joystick forward to pass it straight over the net.' },
   { id: 'set', title: 'SET', btn: ['set'], demo: 'set', text: 'Tap <b>SET</b> when the ball is just above your head. It goes high near the net, ready for a spike.' },
   { id: 'spike', title: 'SPIKE', btn: ['jump', 'spike'], demo: 'spike', text: 'Get under the high ball, tap <b>JUMP</b>, then <b>SPIKE</b> in the air (or press both together). Joystick left/right aims.' },
+  { id: 'tap', title: 'LEFT / RIGHT HAND', btn: ['hitL', 'hitR'], demo: 'pass', text: 'One-touch hit: tap <b>LEFT HAND</b> or <b>RIGHT HAND</b> when the ball is near that hand. The ball goes <b>where you look</b> – look up and it goes up, look straight at the net and it flies over, look down and it goes down.' },
   { id: 'block', title: 'BLOCK', btn: ['jump', 'block'], demo: 'block', text: 'You are at the net. When the coach attacks, press <b>BLOCK</b> and <b>JUMP</b> together to get your hands above the net.' },
 ];
 
@@ -33,7 +34,7 @@ export class Tutorial {
       g.state = 'free'; ball.held = null; ball.dead = true; ball.p = [3.5, 0.11, 2]; ball.v = [0, 0, 0];
       if (st.id === 'block') { me.x = 0; me.z = 0.6; c.x = 0; c.z = -1.2; }
       if (st.id === 'spike') { me.x = 0; me.z = 2.6; }
-      if (st.id === 'pass') { me.x = 0; me.z = 6; }
+      if (st.id === 'pass' || st.id === 'tap') { me.x = 0; me.z = 6; }
       if (st.id === 'set') { me.x = 0; me.z = 2.5; }
     }
   }
@@ -41,7 +42,8 @@ export class Tutorial {
 
   feed() {
     const g = this.g, me = this.me, c = this.coach, id = this.step.id;
-    if (id === 'pass') g.feedBall([c.x, 2.4, c.z + 0.6], [me.x, 0.9, me.z - 0.45], 1.6);
+    if (id === 'tap') g.feedBall([c.x, 2.4, c.z + 0.6], [me.x + (Math.random() < 0.5 ? -0.35 : 0.35), 1.3, me.z - 0.35], 1.5);
+    else if (id === 'pass') g.feedBall([c.x, 2.4, c.z + 0.6], [me.x, 0.9, me.z - 0.45], 1.6);
     else if (id === 'set') g.feedBall([c.x, 2.4, c.z + 0.6], [me.x, 2.2, me.z - 0.2], 1.5);
     else if (id === 'spike') { g.feedBall([me.x + 2, 2.2, 2.2], [me.x, 3.0, me.z - 0.4], 1.35, [0, 0, 0], 1); g.ball.touchSide = 1; g.ball.touches = 1; }
     else if (id === 'block') {
@@ -84,9 +86,10 @@ export class Tutorial {
       if (e.type === 'hit') {
         if (st.id === 'serve' && e.kind === 'serve') this.complete();
         if (st.id === e.kind && ['pass', 'set', 'spike', 'block'].includes(e.kind)) this.complete();
+        if (st.id === 'tap' && (e.kind === 'hitL' || e.kind === 'hitR')) this.complete();
       }
     }
-    if (['pass', 'set', 'spike', 'block'].includes(st.id)) {
+    if (['pass', 'set', 'spike', 'block', 'tap'].includes(st.id)) {
       const idle = g.state === 'freeDone' || (g.state === 'free' && g.ball.dead);
       if (idle && g.time >= this.feedAt) { this.feed(); this.feedAt = g.time + 3.2; }
       if (g.state === 'freeDone') g.state = 'free';

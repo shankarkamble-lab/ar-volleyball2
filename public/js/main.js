@@ -29,7 +29,7 @@ const progress = async (p, t) => { loadBar.style.width = p + '%'; loadText.textC
 let setup, motion, camMotion, renderer, world, camera, armsScene, arms, armsRoot, camDummy, feed, gyro, xr, xrOk = false;
 let mode = 'menu', ctx = null, menuGame = null, menuT = 0;
 let lastT = performance.now();
-window.__arvb = { get ctx() { return ctx; }, get world() { return world; }, S }; // debugging hook
+window.__arvb = { get ctx() { return ctx; }, get world() { return world; }, S, lookAim: () => lookAim() }; // debugging hook
 
 async function boot() {
   await progress(10, 'Starting graphics…');
@@ -184,6 +184,7 @@ function buildMenus() {
     ['set', 'SET', 'Overhead set for balls above your head. Sends the ball high near the net.'],
     ['spike', 'SPIKE', 'Attack a high ball. JUMP then SPIKE (or both together) for full power. Joystick aims; back = deep, forward = short.'],
     ['block', 'BLOCK', 'Hands up at the net. BLOCK + JUMP together to stop spikes. Blocks don\'t count as a touch.'],
+    ['tap', 'LEFT / RIGHT HAND', 'One-touch hit with that hand when the ball is near it. The ball goes where you LOOK: look up = up, straight = forward over the net, look down = down (a smash if the ball is high and you jump).'],
   ];
   $('howto-grid').innerHTML = acts.map(([k, t, d]) => `<div class="hcard"><div class="demo demo-${k}"><div class="net"></div><div class="fig"></div><div class="b"></div></div><b>${t}</b><p>${d}</p></div>`).join('');
   $('howto-tutorial').onclick = () => { clickSound(); openCamSetup(startTutorial, true, 'howto'); };
@@ -292,7 +293,8 @@ function makeControls() {
     onPress: (a) => {
       audio.init(); haptic(S, a === 'spike' ? 20 : 10);
       if (!ctx || ctx.game.paused) return;
-      if (ctx.kind === 'guest') ctx.session.press(a); else ctx.game.press(ctx.localId, a);
+      const look = a === 'hitL' || a === 'hitR' ? lookAim() : undefined;
+      if (ctx.kind === 'guest') ctx.session.press(a, look); else ctx.game.press(ctx.localId, a, look);
     },
     onRelease: (a) => {
       if (!ctx) return;
@@ -627,6 +629,7 @@ function frame(t, xrFrame) {
   ctx.tutorial?.update(dt, events);
   handleEvents(events);
   if (!ctx) return; // ended by an event
+  bodyStateCheck(g);
   const me = g.player(ctx.localId);
   const xrOn = renderer.xr.isPresenting;
   world.hideLocal = !xrOn && S.viewMode === 'first';
@@ -659,15 +662,37 @@ function sensorProblem() {
   if (/iPhone|iPad|iPod/.test(navigator.userAgent)) return 'motion access is off – iPhone Settings → Safari → Motion & Orientation Access → On, then reload';
   return 'motion sensors are blocked – Chrome: ⋮ → Settings → Site settings → Motion sensors → Allow, then reload';
 }
+// Where you are looking, relative to facing the net: [yaw (+ right), pitch (+ up)] in radians.
+// Uses the real camera direction when the view follows the phone (gyro / body mode / WebXR);
+// otherwise the joystick aims (left/right, up = higher).
+const _fwd = new THREE.Vector3();
+function lookAim() {
+  const g = ctx.game, pl = g.player(ctx.localId), s = pl.side;
+  const xrOn = renderer.xr.isPresenting;
+  const followsPhone = xrOn || (S.viewMode === 'first' && (((S.gyro || ctx.body) && gyro.has) || ctx.camYaw != null));
+  if (followsPhone) {
+    const cam = xrOn ? renderer.xr.getCamera() : camera;
+    cam.getWorldDirection(_fwd);
+    if (xrOn) _fwd.applyQuaternion(world.arena.quaternion.clone().invert()); // into court coordinates
+    const yaw = Math.atan2(_fwd.x * s, -_fwd.z * s);
+    const pitch = Math.asin(Math.max(-1, Math.min(1, _fwd.y)));
+    return [yaw, pitch];
+  }
+  const st = controls?.stick || { x: 0, y: 0 };
+  return [st.x * 0.7, 0.25 + st.y * 0.7];
+}
+
 // Real-world movement → player movement
+// a new rally is starting: (step tracking) you walked back to START, so restart the estimate there
+function bodyStateCheck(g) {
+  if (!ctx?.body || g.state === ctx.prevState) return;
+  if ((g.state === 'serve' || g.state === 'countdown') && !ctx.bodyXR) { ctx.track.reset(); motion.queue = 0; camMotion.queue = 0; }
+  ctx.prevState = g.state;
+}
 function bodyMove(g, dt) {
   const pl = g.player(ctx.localId), s = pl.side, area = ctx.area, tr = ctx.track;
   let jump = false;
-  // a new rally is starting: (step tracking) you walked back to START, so restart the estimate there
-  if (g.state !== ctx.prevState) {
-    if ((g.state === 'serve' || g.state === 'countdown') && !ctx.bodyXR) { tr.reset(); motion.queue = 0; camMotion.queue = 0; }
-    ctx.prevState = g.state;
-  }
+  bodyStateCheck(g);
   if (ctx.bodyXR) {
     // WebXR knows exactly where the phone is relative to the START mark
     if (!renderer.xr.isPresenting || !xr.placed) return;
@@ -872,9 +897,11 @@ function suggest(g, pl) {
   const dh = Math.hypot(b.p[0] - pl.x, b.p[2] - (pl.z - s * 0.4));
   if (b.p[2] * s > 0 && dh < 2.0 && b.v[1] < 1) {
     const h = b.p[1] - pl.y;
-    if (h < 1.5) return new Set(['pass']);
-    if (h < 2.6) return new Set(['set']);
-    return new Set(['jump', 'spike']);
+    const rel = (b.p[0] - pl.x) * s;               // + = on your right
+    const hand = rel >= 0 ? 'hitR' : 'hitL';
+    if (h < 1.5) return new Set(['pass', hand]);
+    if (h < 2.6) return new Set(['set', hand]);
+    return new Set(['jump', 'spike', hand]);
   }
   if (b.p[2] * s < 0 && Math.abs(pl.z) < 1.6 && Math.abs(b.p[2]) < 3 && b.p[1] > 2.4 && b.lastTouch && b.lastTouch.side !== s) return new Set(['jump', 'block']);
   return EMPTY;

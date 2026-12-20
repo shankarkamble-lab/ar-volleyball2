@@ -74,7 +74,7 @@ export class HostSession {
       if (Number.isFinite(m.tx) && Number.isFinite(m.tz)) this.game.setBodyTarget(pid, m.tx, m.tz);
       else if (m.dx || m.dz) this.game.addDisplacement(pid, Math.max(-1, Math.min(1, +m.dx || 0)), Math.max(-1, Math.min(1, +m.dz || 0)));
     }
-    else if (m.t === 'b') { if (m.d) this.game.press(pid, m.a); else this.game.release(pid, m.a); }
+    else if (m.t === 'b') { if (m.d) this.game.press(pid, m.a, m.look); else this.game.release(pid, m.a); }
     else if (m.t === 'home') this.game.setHome(pid, +m.x, +m.z);
     else if (m.t === 'pause') { this.game.paused = !!m.v; this.pendingEvents.push({ type: 'pause', v: !!m.v, by: this.members.find((x) => x.nid === nid)?.name }); }
   }
@@ -145,7 +145,7 @@ export class GuestSession {
   target(x, z) { this.tgt = [x, z]; }
   home(x, z) { this.net.send({ t: 'home', x, z }); }
   move(dx, dz) { this.mdx = (this.mdx || 0) + dx; this.mdz = (this.mdz || 0) + dz; }
-  press(a) { this.net.send({ t: 'b', a, d: 1 }); }
+  press(a, look) { const m = { t: 'b', a, d: 1 }; if (look) m.look = look.map((v) => Math.round(v * 1000) / 1000); this.net.send(m); }
   release(a) { this.net.send({ t: 'b', a, d: 0 }); }
   pause(v) { this.net.send({ t: 'pause', v }); }
   close() { clearInterval(this.pingTimer); this.net.close(); }

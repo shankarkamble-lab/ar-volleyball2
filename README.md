@@ -103,9 +103,10 @@ The joystick is on the left and the buttons on the right. You can swap sides in 
 | **PASS** | Forearm pass for low balls. It goes up to the setting spot, or over the net if you push the joystick forward. |
 | **SET** | Overhead set for balls above head height. It sends the ball high near the net. |
 | **SPIKE** | Attack. **JUMP + SPIKE** (one after the other, or both at once) gives full power. A spike from the ground is weaker. |
+| **LEFT HAND / RIGHT HAND** (the two biggest buttons) | One-touch hit with that hand when the ball is near it, from knee height up to full stretch. **The ball goes where you look:** look up and it goes up (a lob or set), look straight at the net and it flies forward over it, look left or right and it goes that way. Jump and look down at a high ball for a smash. In body mode, WebXR or gyro view, "look" is where the phone points; in joystick view, the joystick aims (up = higher). The button on the side of the ball glows when it's in reach. |
 | **BLOCK** | Hands up at the net. **BLOCK + JUMP** together gets your hands above the net. A block doesn't count as one of the three touches. |
 
-Every button press opens a short timing window. You can press slightly early, and the hit happens as soon as the ball comes into reach. Contact quality (distance and timing) affects accuracy. With **Highlight the best button** turned on, the button that fits the current ball glows.
+JUMP and SPIKE sit right next to the hand buttons. Every button press opens a short timing window. You can press slightly early, and the hit happens as soon as the ball comes into reach. Contact quality (distance and timing) affects accuracy. With **Highlight the best button** turned on, the button that fits the current ball glows.
 
 ---
 
@@ -162,7 +163,7 @@ The host's phone runs the authoritative simulation. Guests send joystick and but
 npm install
 npm test
 ```
-- `tests/sim.test.mjs` covers the scoring rules (25 points, win by 2, deciding set to 15, rotation) and the actions: underhand, overhand and jump serves; JUMP+SPIKE in the air; spike speed ≥ 1.5× pass speed; set going up; jump block (stuff block); no double jump and the landing cooldown; in/out/net/four-touch faults. It also plays **full AI-vs-AI matches** at every difficulty (and 2v2) and checks that they finish, that the AI passes, sets, spikes and blocks, and that Hard beats Easy.
+- `tests/sim.test.mjs` covers the LEFT/RIGHT HAND hits (look up = up, straight = over the net, look left/right, jump + look down = smash, a hand can't reach a ball far on the other side), plus the scoring rules (25 points, win by 2, deciding set to 15, rotation) and the actions: underhand, overhand and jump serves; JUMP+SPIKE in the air; spike speed ≥ 1.5× pass speed; set going up; jump block (stuff block); no double jump and the landing cooldown; in/out/net/four-touch faults. It also plays **full AI-vs-AI matches** at every difficulty (and 2v2) and checks that they finish, that the AI passes, sets, spikes and blocks, and that Hard beats Easy.
 - `tests/motion.test.mjs` also checks the Stadium Setup mapping: START = behind the baseline, front edge = net, side edges = side lines, never outside the area, real size at 9.4 × 8.7 m, step tracking stopping at walls, reset at START, stride from the measuring walk.
 - `tests/motion.test.mjs` feeds simulated sensor data in: standing still or swaying gives no steps; walking is detected at ~1.8 steps/s and running at ~3; a physical jump is detected once; real movement moves the player, can't pass through the net, is capped, and a running approach gives a higher jump.
 - `tests/visual.test.mjs` uses synthetic camera frames: it checks image-shift accuracy, that a blank wall isn't counted as movement, steps for walking and running, no steps when still, and turn angle.

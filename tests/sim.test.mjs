@@ -132,6 +132,38 @@ const crossed = (evs) => evs.some((e) => e.type === 'cross');
   ok(g4.lastPoint && g4.lastPoint.reason === 'Four touches', 'fourth touch is a fault');
 }
 
+// ---------- LEFT / RIGHT HAND: the ball goes where you look ----------
+console.log('Hand taps');
+function tapTest(look, hand, ballOffsetX = 0.3, height = 1.2, airborne = false) {
+  const g = soloGame(); g.state = 'free';
+  const me = g.player(1); me.x = 0; me.z = 5; me.act = null; me.actCd = 0;
+  // airborne: the ball arrives at the top of the jump (jump peak ≈ 0.31 s after take-off, +0.47 m)
+  const by = (airborne ? 0.47 : 0) + height;
+  g.feedBall([ballOffsetX, by + 2, 4.0], [ballOffsetX, by, 4.65], 0.6, [0, 0, 0], -1);
+  g.ball.touchSide = 1;
+  if (airborne) { for (let i = 0; i < 36; i++) g.step(1 / 120); g.press(1, 'jump'); }
+  g.press(1, hand, look);
+  let hit = null;
+  for (let i = 0; i < 120 && !hit; i++) { g.step(1 / 120); hit = g.events.find((e) => e.type === 'hit' && e.kind === hand); }
+  const v = g.ball.v.slice();
+  let crossed = false; for (let i = 0; i < 360; i++) { g.step(1 / 120); if (g.events.some((e) => e.type === 'cross')) crossed = true; }
+  return { hit, v, crossed };
+}
+{
+  const up = tapTest([0, 1.1], 'hitR');
+  ok(up.hit && up.v[1] > 6 && Math.hypot(up.v[0], up.v[2]) < 4, `look UP + RIGHT HAND: ball goes up (vy ${up.v[1].toFixed(1)} m/s)`);
+  const ahead = tapTest([0, 0.15], 'hitR');
+  ok(ahead.hit && ahead.v[2] < -8 && ahead.crossed, `look STRAIGHT at the net: ball flies forward over the net (${(-ahead.v[2]).toFixed(1)} m/s)`);
+  const down = tapTest([0, -0.35], 'hitL', -0.3, 2.6, true);
+  ok(down.hit && down.v[1] < -3 && Math.hypot(...down.v) > 15, `jump + look DOWN at a high ball: a smash downwards (${Math.hypot(...down.v).toFixed(1)} m/s, vy ${down.v[1].toFixed(1)})`);
+  const right = tapTest([0.6, 0.2], 'hitR'), left = tapTest([-0.6, 0.2], 'hitL', -0.3);
+  ok(right.v[0] > 3 && left.v[0] < -3, `look RIGHT → ball goes right (${right.v[0].toFixed(1)}), look LEFT → ball goes left (${left.v[0].toFixed(1)})`);
+  const wrong = tapTest([0, 0.2], 'hitL', 1.4);
+  ok(!wrong.hit, 'LEFT HAND cannot reach a ball that is far out on your right');
+  const lowl = tapTest([0, 0.2], 'hitL', -0.3, 0.6);
+  ok(lowl.hit, 'a hand can also reach a low ball (knee height)');
+}
+
 // ---------- AI vs AI full matches ----------
 console.log('AI matches');
 for (const [a, b] of [['easy', 'easy'], ['medium', 'medium'], ['hard', 'hard'], ['easy', 'hard'], ['medium', 'hard']]) {
